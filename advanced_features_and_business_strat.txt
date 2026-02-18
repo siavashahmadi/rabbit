@@ -1,0 +1,95 @@
+You are a startup CTO and product strategist.
+
+We are building an ADHD-focused habit tracking SaaS.
+
+This document should deeply explore:
+
+----------------------------------------
+SECTION 1: ADVANCED ALGORITHMIC FEATURES
+----------------------------------------
+
+Design and explain advanced, resume-worthy algorithmic systems including:
+
+1. Habit Phase Detection System
+   - Detect hyperfixation cycles
+   - Detect drop-off slopes
+   - Reactivation probability modeling
+   - Moving averages
+   - Time-series modeling
+   - Phase clustering
+
+2. Dopamine-Based Engagement Scoring
+   - Novelty scoring
+   - Time-decay modeling
+   - Variable reward scheduling
+   - Reinforcement learning possibilities
+
+3. Smart Reminder Optimization
+   - Time-of-day clustering
+   - Bayesian updates
+   - Habit success probability modeling
+   - Reinforcement feedback loop
+
+4. Emotional State Integration
+   - Mood tagging
+   - Pattern detection between mood and habit completion
+   - Predictive suggestions
+
+5. Phase Recurrence Modeling
+   - Identifying recurring interests
+   - Suggesting reactivation timing
+   - “You tend to come back to guitar every 4 months”
+
+Include pseudocode and modeling strategy where useful.
+
+----------------------------------------
+SECTION 2: MAKING THIS A REAL BUSINESS
+----------------------------------------
+
+Define:
+
+- Target personas (late-diagnosed adults, tech workers, students, creatives)
+- Positioning strategy (anti-productivity, pro-brain)
+- Brand differentiation from Atomic Habits apps
+- Messaging framework
+- Monetization strategy (freemium, premium analytics, AI coach)
+- Retention strategy
+- Community strategy
+- Network effects
+- Data moat possibilities
+- Competitive moat creation
+
+----------------------------------------
+SECTION 3: FUTURE FEATURES ROADMAP
+----------------------------------------
+
+Brainstorm ambitious future features:
+
+- AI ADHD coach
+- Hyperfocus timer with burnout detection
+- Wearable integration
+- Focus state detection
+- Smart nudging engine
+- Phase visualizations
+- Social accountability modes
+- Therapist mode dashboard
+- ADHD-friendly financial tracking
+- Dopamine budgeting
+- API for integrations
+
+----------------------------------------
+SECTION 4: TECHNICAL EXCELLENCE
+----------------------------------------
+
+Explain:
+
+- How to build this as a resume-level standout project
+- What engineering decisions signal “senior-level”
+- What architectural choices impress hiring managers
+- How to write about this on a resume
+- How to position it in interviews
+
+Be concrete.
+Be strategic.
+Think long-term.
+Assume this could become a venture-scale company.
