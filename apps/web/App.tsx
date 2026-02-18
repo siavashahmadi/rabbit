@@ -160,8 +160,8 @@ const AuthScreen = () => {
       } else {
         await signUp(email, password)
       }
-    } catch (err: any) {
-      setError(err.message || 'Authentication failed')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed')
     } finally {
       setLoading(false)
     }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Button, Space, Typography } from 'antd'
 import { useFocusStore } from '../stores/focus'
 import { api } from '../lib/api'
+import { queryKeys } from '../lib/query-keys'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Habit } from '@rabbit/shared'
 
@@ -28,7 +29,7 @@ const FocusCard: React.FC<FocusCardProps> = ({ habits }) => {
     mutationFn: () =>
       api.habitLogs.create({ habitId: habitId!, completedAt: new Date() }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['habitLogs'] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.habitLogs.all() })
       clearFocus()
     },
   })
@@ -36,7 +37,7 @@ const FocusCard: React.FC<FocusCardProps> = ({ habits }) => {
   const distractMutation = useMutation({
     mutationFn: () => api.distractionLogs.create(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['distractionCount'] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.distractionCount.all() })
       clearFocus()
     },
   })

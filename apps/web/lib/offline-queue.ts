@@ -1,11 +1,5 @@
-import { api } from './api'
-
-interface QueuedMutation {
-  id: string
-  type: 'completeHabit' | 'logDistraction'
-  payload: unknown
-  queuedAt: number
-}
+import type { OfflineCommand, QueuedItem } from './commands/types'
+import { deserializeCommand } from './commands/registry'
 
 const DB_NAME = 'rabbit-offline'
 const DB_VERSION = 1
@@ -25,7 +19,7 @@ function openDb(): Promise<IDBDatabase> {
   })
 }
 
-function dbPut(db: IDBDatabase, item: QueuedMutation): Promise<void> {
+function dbPut(db: IDBDatabase, item: QueuedItem): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite')
     const req = tx.objectStore(STORE).put(item)
@@ -34,11 +28,11 @@ function dbPut(db: IDBDatabase, item: QueuedMutation): Promise<void> {
   })
 }
 
-function dbGetAll(db: IDBDatabase): Promise<QueuedMutation[]> {
+function dbGetAll(db: IDBDatabase): Promise<QueuedItem[]> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly')
     const req = tx.objectStore(STORE).getAll()
-    req.onsuccess = () => resolve(req.result as QueuedMutation[])
+    req.onsuccess = () => resolve(req.result as QueuedItem[])
     req.onerror = () => reject(req.error)
   })
 }
@@ -52,13 +46,13 @@ function dbDelete(db: IDBDatabase, id: string): Promise<void> {
   })
 }
 
-export async function enqueue(
-  mutation: Omit<QueuedMutation, 'id'>,
-): Promise<void> {
+export async function enqueue(cmd: OfflineCommand): Promise<void> {
   const db = await openDb()
-  const item: QueuedMutation = {
-    ...mutation,
+  const item: QueuedItem = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    type: cmd.type,
+    payload: cmd.serialize(),
+    queuedAt: Date.now(),
   }
   await dbPut(db, item)
 }
@@ -74,19 +68,11 @@ export async function flushQueue(): Promise<void> {
 
   for (const item of all) {
     try {
-      if (item.type === 'completeHabit') {
-        const p = item.payload as { habitId: string; completedAt: string }
-        await api.habitLogs.create({
-          habitId: p.habitId,
-          completedAt: new Date(p.completedAt),
-        })
-      } else if (item.type === 'logDistraction') {
-        const p = item.payload as { note?: string }
-        await api.distractionLogs.create(p.note)
-      }
+      const cmd = deserializeCommand(item.type, item.payload)
+      await cmd.execute()
       await dbDelete(db, item.id)
     } catch {
-      // Leave failed items — retry on next flush
+      // Leave failed items in the queue — retry on next flush
     }
   }
 }

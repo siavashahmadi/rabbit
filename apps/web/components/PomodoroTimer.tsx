@@ -1,27 +1,22 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useReducer } from 'react'
 import { Button, Modal, Segmented, Select, Space, Typography } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { queryKeys } from '../lib/query-keys'
+import { pomodoroReducer, initialPomodoroState, DURATIONS } from '../lib/pomodoro-machine'
+import type { PomodoroMode } from '../lib/pomodoro-machine'
 import type { Habit } from '@rabbit/shared'
 import { useFocusStore } from '../stores/focus'
 
 const { Title, Text } = Typography
 
-type Mode = 'work' | 'short' | 'long'
-
-const DURATIONS: Record<Mode, number> = {
-  work: 25 * 60,
-  short: 5 * 60,
-  long: 15 * 60,
-}
-
-const LABELS: Record<Mode, string> = {
+const LABELS: Record<PomodoroMode, string> = {
   work: 'Focus',
   short: 'Short Break',
   long: 'Long Break',
 }
 
-const COLORS: Record<Mode, string> = {
+const COLORS: Record<PomodoroMode, string> = {
   work: '#1677ff',
   short: '#52c41a',
   long: '#722ed1',
@@ -31,17 +26,12 @@ const R = 80
 const CIRCUMFERENCE = 2 * Math.PI * R
 
 const PomodoroTimer: React.FC = () => {
-  const [mode, setMode] = useState<Mode>('work')
-  const [timeLeft, setTimeLeft] = useState(DURATIONS.work)
-  const [running, setRunning] = useState(false)
-  const [sessions, setSessions] = useState(0)
-  const [pendingCompleteHabitId, setPendingCompleteHabitId] = useState<string | null>(null)
-
+  const [state, dispatch] = useReducer(pomodoroReducer, initialPomodoroState)
   const { habitId: focusHabitId, setFocus, clearFocus } = useFocusStore()
   const queryClient = useQueryClient()
 
   const { data: habits } = useQuery<Habit[]>({
-    queryKey: ['habits'],
+    queryKey: queryKeys.habits.all(),
     queryFn: api.habits.getAll,
   })
 
@@ -49,89 +39,39 @@ const PomodoroTimer: React.FC = () => {
     mutationFn: (habitId: string) =>
       api.habitLogs.create({ habitId, completedAt: new Date() }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['habitLogs'] })
-      setPendingCompleteHabitId(null)
+      queryClient.invalidateQueries({ queryKey: queryKeys.habitLogs.all() })
+      dispatch({ type: 'CONFIRM_HABIT' })
     },
   })
 
   const distractionMutation = useMutation({
     mutationFn: () => api.distractionLogs.create(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['distractionCount'] })
-      setRunning(false)
+      queryClient.invalidateQueries({ queryKey: queryKeys.distractionCount.all() })
+      dispatch({ type: 'PAUSE' })
     },
   })
 
-  // Refs so interval always sees current values
-  const modeRef = useRef(mode)
-  const timeLeftRef = useRef(timeLeft)
-  const sessionsRef = useRef(sessions)
-  useEffect(() => { modeRef.current = mode }, [mode])
-  useEffect(() => { timeLeftRef.current = timeLeft }, [timeLeft])
-  useEffect(() => { sessionsRef.current = sessions }, [sessions])
-
+  // Single interval — no refs needed because all state lives in the reducer
   useEffect(() => {
-    if (!running) return
-    const interval = setInterval(() => {
-      const next = timeLeftRef.current - 1
-      if (next <= 0) {
-        setRunning(false)
-        const currentMode = modeRef.current
-        if (currentMode === 'work') {
-          const ns = sessionsRef.current + 1
-          setSessions(ns)
-          // Offer to mark linked habit as done
-          if (focusHabitId) {
-            setPendingCompleteHabitId(focusHabitId)
-          }
-          const nextMode: Mode = ns % 4 === 0 ? 'long' : 'short'
-          modeRef.current = nextMode
-          setMode(nextMode)
-          setTimeLeft(DURATIONS[nextMode])
-          timeLeftRef.current = DURATIONS[nextMode]
-        } else {
-          modeRef.current = 'work'
-          setMode('work')
-          setTimeLeft(DURATIONS.work)
-          timeLeftRef.current = DURATIONS.work
-        }
-      } else {
-        setTimeLeft(next)
-      }
-    }, 1000)
-    return () => clearInterval(interval)
-  }, [running, focusHabitId])
+    if (state.status !== 'running') return
+    const id = setInterval(
+      () => dispatch({ type: 'TICK', focusHabitId: focusHabitId ?? null }),
+      1000,
+    )
+    return () => clearInterval(id)
+  }, [state.status, focusHabitId])
 
-  const switchMode = (m: Mode) => {
-    setRunning(false)
-    setMode(m)
-    setTimeLeft(DURATIONS[m])
-  }
-
-  const reset = () => {
-    setRunning(false)
-    setTimeLeft(DURATIONS[mode])
-  }
-
-  const skip = () => {
-    if (mode === 'work') {
-      const ns = sessions + 1
-      setSessions(ns)
-      switchMode(ns % 4 === 0 ? 'long' : 'short')
-    } else {
-      switchMode('work')
-    }
-  }
-
-  const pendingHabit = habits?.find((h) => h.id === pendingCompleteHabitId)
+  const { mode, timeLeft, sessions, status, pendingHabitId } = state
+  const pendingHabit = habits?.find(h => h.id === pendingHabitId)
 
   const mm = String(Math.floor(timeLeft / 60)).padStart(2, '0')
   const ss = String(timeLeft % 60).padStart(2, '0')
-  const progress = timeLeft / DURATIONS[mode]
+  const progress = DURATIONS[mode] > 0 ? timeLeft / DURATIONS[mode] : 0
   const offset = CIRCUMFERENCE * (1 - progress)
   const color = COLORS[mode]
 
-  const incompleteHabits = habits?.filter((h) => h.id) ?? []
+  const incompleteHabits = habits ?? []
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 20px' }}>
@@ -151,16 +91,14 @@ const PomodoroTimer: React.FC = () => {
             if (val) setFocus(val as string)
             else clearFocus()
           }}
-          options={[
-            ...incompleteHabits.map((h) => ({ label: h.name, value: h.id })),
-          ]}
+          options={incompleteHabits.map(h => ({ label: h.name, value: h.id }))}
         />
       </div>
 
       <Segmented
         size="large"
         value={mode}
-        onChange={val => switchMode(val as Mode)}
+        onChange={val => dispatch({ type: 'SET_MODE', mode: val as PomodoroMode })}
         options={[
           { label: 'Work (25m)', value: 'work' },
           { label: 'Short Break (5m)', value: 'short' },
@@ -214,16 +152,16 @@ const PomodoroTimer: React.FC = () => {
 
       {/* Controls */}
       <Space size="middle">
-        <Button size="large" onClick={reset}>Reset</Button>
+        <Button size="large" onClick={() => dispatch({ type: 'RESET' })}>Reset</Button>
         <Button
           type="primary"
           size="large"
-          onClick={() => setRunning(r => !r)}
+          onClick={() => dispatch({ type: status === 'running' ? 'PAUSE' : 'START' })}
           style={{ minWidth: 130, backgroundColor: color, borderColor: color }}
         >
-          {running ? 'Pause' : 'Start'}
+          {status === 'running' ? 'Pause' : 'Start'}
         </Button>
-        <Button size="large" onClick={skip}>Skip</Button>
+        <Button size="large" onClick={() => dispatch({ type: 'SKIP' })}>Skip</Button>
       </Space>
 
       {/* Distraction ghost button */}
@@ -242,9 +180,9 @@ const PomodoroTimer: React.FC = () => {
       {/* Session-complete modal */}
       <Modal
         title="Focus session complete! 🎉"
-        open={pendingCompleteHabitId !== null}
+        open={status === 'awaiting_confirmation'}
         onOk={() => pendingHabit && completeMutation.mutate(pendingHabit.id)}
-        onCancel={() => setPendingCompleteHabitId(null)}
+        onCancel={() => dispatch({ type: 'DISMISS_HABIT' })}
         confirmLoading={completeMutation.isPending}
         okText="Yes, mark as done"
         cancelText="Not yet"
